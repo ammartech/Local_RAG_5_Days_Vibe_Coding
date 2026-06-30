@@ -1,0 +1,16 @@
+# Web server
+fastapi>=0.133,<1
+uvicorn>=0.30.0
+httpx>=0.27.0
+pydantic>=2.12,<3
+
+# RAG / vector storage for notes
+chromadb>=0.5.23
+
+# Multi-agent orchestration (Google ADK) + local model bridge
+google-adk>=2.3.0
+litellm>=1.0.0
+
+# MCP server (exposes notes/tasks tools over the Model Context Protocol)
+fastmcp>=3.4.0
+mcp>=1.28.0

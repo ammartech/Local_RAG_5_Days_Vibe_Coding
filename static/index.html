@@ -1,0 +1,1124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Concierge</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ================================================================
+   DESIGN TOKENS
+   Material 3 inspired — not a clone. The signature element is the
+   "memory drawer" that slides from the right, giving the app a
+   split-brain feel: conversation left, recall right.
+   ================================================================ */
+
+:root {
+  /* ── Light palette ────────────────────── */
+  --md-bg:            #f5f6fa;
+  --md-surface:       #ffffff;
+  --md-surface-dim:   #eceef4;
+  --md-surface-cont:  #f0f1f7;
+  --md-outline:       #c7c9d4;
+  --md-outline-var:   #dddfe8;
+  --md-text:          #1a1c24;
+  --md-text-sec:      #5c5e6a;
+  --md-text-hint:     #9194a1;
+  --md-primary:       #3b5eff;
+  --md-primary-cont:  #dee4ff;
+  --md-primary-on:    #ffffff;
+  --md-secondary:     #585e71;
+  --md-secondary-cont:#dce2f5;
+  --md-tertiary:      #745a90;
+  --md-error:         #ba1a1a;
+  --md-error-cont:    #ffdad6;
+  --md-success:       #1b6d30;
+  --md-success-cont:  #a4f5a6;
+  --md-shadow:        0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.06);
+  --md-shadow-lg:     0 4px 14px rgba(0,0,0,.10), 0 2px 6px rgba(0,0,0,.06);
+  --md-radius-sm:     8px;
+  --md-radius-md:     14px;
+  --md-radius-lg:     20px;
+  --md-radius-full:   9999px;
+  --md-user-bubble:   var(--md-primary);
+  --md-user-text:     var(--md-primary-on);
+  --md-bot-bubble:    var(--md-surface);
+  --md-bot-text:      var(--md-text);
+  --md-input-bg:      var(--md-surface);
+}
+
+[data-theme="dark"] {
+  --md-bg:            #111318;
+  --md-surface:       #1d1f27;
+  --md-surface-dim:   #15171e;
+  --md-surface-cont:  #252833;
+  --md-outline:       #44475a;
+  --md-outline-var:   #333645;
+  --md-text:          #e4e5ec;
+  --md-text-sec:      #b0b2c0;
+  --md-text-hint:     #73768a;
+  --md-primary:       #b0c4ff;
+  --md-primary-cont:  #1f3a8a;
+  --md-primary-on:    #00297a;
+  --md-secondary:     #c2c8dd;
+  --md-secondary-cont:#414760;
+  --md-tertiary:      #ddb9f7;
+  --md-error:         #ffb4ab;
+  --md-error-cont:    #93000a;
+  --md-success:       #7adb7e;
+  --md-success-cont:  #005316;
+  --md-shadow:        0 1px 4px rgba(0,0,0,.35);
+  --md-shadow-lg:     0 4px 16px rgba(0,0,0,.4);
+  --md-user-bubble:   var(--md-primary-cont);
+  --md-user-text:     var(--md-primary);
+  --md-bot-bubble:    var(--md-surface-cont);
+  --md-bot-text:      var(--md-text);
+  --md-input-bg:      var(--md-surface-cont);
+}
+
+/* ================================================================
+   RESET + BASE
+   ================================================================ */
+
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'DM Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  background: var(--md-bg);
+  color: var(--md-text);
+  height: 100dvh;
+  display: flex;
+  overflow: hidden;
+  transition: background .25s, color .25s;
+}
+
+/* Inline SVG icon system — no external font dependency, never falls
+   back to raw text if a CDN is blocked or slow. */
+.icon {
+  width: 22px;
+  height: 22px;
+  display: inline-block;
+  flex-shrink: 0;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon-sm { width: 16px; height: 16px; }
+.icon-lg { width: 28px; height: 28px; }
+
+/* ================================================================
+   LAYOUT — app-bar top, chat center, input bottom, drawer right
+   ================================================================ */
+
+.app {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  transition: margin-right .3s cubic-bezier(.4,0,.2,1);
+}
+
+.app.drawer-open {
+  margin-right: 360px;
+}
+
+/* ── Top bar ─────────────────────────── */
+
+.topbar {
+  height: 60px;
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--md-outline-var);
+  background: var(--md-surface);
+  flex-shrink: 0;
+  z-index: 10;
+}
+
+.topbar-logo {
+  width: 34px; height: 34px;
+  border-radius: var(--md-radius-sm);
+  background: var(--md-primary);
+  color: var(--md-primary-on);
+  display: grid;
+  place-items: center;
+  font-weight: 600;
+  font-size: 16px;
+}
+
+[data-theme="dark"] .topbar-logo {
+  background: var(--md-primary-cont);
+  color: var(--md-primary);
+}
+
+.topbar-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.topbar-status {
+  font-size: 12px;
+  color: var(--md-text-hint);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 140px;
+}
+
+.dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--md-text-hint);
+  flex-shrink: 0;
+}
+.dot.ok  { background: var(--md-success); }
+.dot.err { background: var(--md-error); }
+
+/* icon buttons in topbar */
+.icon-btn {
+  width: 40px; height: 40px;
+  border-radius: var(--md-radius-full);
+  border: none;
+  background: transparent;
+  color: var(--md-text-sec);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background .15s, color .15s;
+  position: relative;
+}
+.icon-btn:hover {
+  background: var(--md-surface-dim);
+  color: var(--md-text);
+}
+.icon-btn.active {
+  background: var(--md-primary-cont);
+  color: var(--md-primary);
+}
+
+.badge {
+  position: absolute;
+  top: 4px; right: 4px;
+  min-width: 16px; height: 16px;
+  border-radius: 8px;
+  background: var(--md-primary);
+  color: var(--md-primary-on);
+  font-size: 10px;
+  font-weight: 600;
+  display: grid;
+  place-items: center;
+  padding: 0 4px;
+}
+[data-theme="dark"] .badge {
+  background: var(--md-primary);
+  color: var(--md-primary-on);
+}
+
+/* ── Chat ────────────────────────────── */
+
+#chat {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  scroll-behavior: smooth;
+}
+
+/* message row */
+.msg-row {
+  display: flex;
+  gap: 10px;
+  max-width: 720px;
+}
+.msg-row.user {
+  align-self: flex-end;
+  flex-direction: row-reverse;
+}
+.msg-row.bot { align-self: flex-start; }
+
+.msg-avatar {
+  width: 30px; height: 30px;
+  border-radius: var(--md-radius-full);
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  margin-top: 4px;
+}
+.msg-row.bot .msg-avatar {
+  background: var(--md-primary-cont);
+  color: var(--md-primary);
+}
+.msg-row.user .msg-avatar {
+  background: var(--md-secondary-cont);
+  color: var(--md-secondary);
+}
+
+.msg-bubble {
+  padding: 12px 16px;
+  border-radius: var(--md-radius-md);
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+  box-shadow: var(--md-shadow);
+}
+.msg-row.user .msg-bubble {
+  background: var(--md-user-bubble);
+  color: var(--md-user-text);
+  border-bottom-right-radius: 4px;
+}
+.msg-row.bot .msg-bubble {
+  background: var(--md-bot-bubble);
+  color: var(--md-bot-text);
+  border-bottom-left-radius: 4px;
+}
+
+.msg-intent {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--md-primary);
+  background: var(--md-primary-cont);
+  padding: 2px 8px;
+  border-radius: 4px;
+  margin-bottom: 6px;
+}
+.msg-intent.error {
+  color: var(--md-error);
+  background: var(--md-error-cont);
+}
+
+.msg-sources {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--md-outline-var);
+  font-size: 12px;
+  color: var(--md-text-hint);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.msg-sources .icon { width: 14px; height: 14px; }
+
+/* typing indicator */
+.typing-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  align-self: flex-start;
+  padding: 4px 0;
+}
+.typing-dots {
+  display: flex;
+  gap: 4px;
+}
+.typing-dots span {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--md-text-hint);
+  animation: pulse 1.3s ease-in-out infinite;
+}
+.typing-dots span:nth-child(2) { animation-delay: .15s; }
+.typing-dots span:nth-child(3) { animation-delay: .3s; }
+@keyframes pulse {
+  0%, 80%, 100% { transform: scale(.6); opacity: .3; }
+  40% { transform: scale(1); opacity: 1; }
+}
+
+/* ── Welcome ─────────────────────────── */
+
+.welcome {
+  margin: auto;
+  text-align: center;
+  max-width: 500px;
+  padding: 40px 20px;
+}
+.welcome-icon {
+  width: 56px; height: 56px;
+  border-radius: var(--md-radius-lg);
+  background: var(--md-primary-cont);
+  color: var(--md-primary);
+  display: grid;
+  place-items: center;
+  margin: 0 auto 16px;
+}
+.welcome-icon .icon { width: 28px; height: 28px; }
+.welcome h2 {
+  font-size: 20px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.welcome p {
+  font-size: 14px;
+  color: var(--md-text-sec);
+  line-height: 1.6;
+  margin-bottom: 24px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: var(--md-radius-full);
+  border: 1px solid var(--md-outline);
+  background: var(--md-surface);
+  color: var(--md-text);
+  font-size: 13px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background .15s, border-color .15s, box-shadow .15s;
+}
+.chip:hover {
+  background: var(--md-surface-dim);
+  border-color: var(--md-primary);
+  box-shadow: var(--md-shadow);
+}
+.chip .icon { width: 16px; height: 16px; color: var(--md-primary); }
+
+/* ── Input bar ───────────────────────── */
+
+.inputbar {
+  padding: 12px 20px 16px;
+  border-top: 1px solid var(--md-outline-var);
+  background: var(--md-surface);
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-shrink: 0;
+}
+.inputbar-field {
+  flex: 1;
+  position: relative;
+}
+.inputbar-field input {
+  width: 100%;
+  background: var(--md-input-bg);
+  border: 1.5px solid var(--md-outline);
+  border-radius: var(--md-radius-full);
+  padding: 12px 20px;
+  font-size: 14px;
+  font-family: inherit;
+  color: var(--md-text);
+  outline: none;
+  transition: border-color .2s, box-shadow .2s;
+}
+.inputbar-field input::placeholder { color: var(--md-text-hint); }
+.inputbar-field input:focus {
+  border-color: var(--md-primary);
+  box-shadow: 0 0 0 3px rgba(59,94,255,.12);
+}
+[data-theme="dark"] .inputbar-field input:focus {
+  box-shadow: 0 0 0 3px rgba(176,196,255,.1);
+}
+
+.send-btn {
+  width: 44px; height: 44px;
+  border-radius: var(--md-radius-full);
+  border: none;
+  background: var(--md-primary);
+  color: var(--md-primary-on);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: opacity .15s, transform .1s;
+  flex-shrink: 0;
+}
+[data-theme="dark"] .send-btn {
+  background: var(--md-primary-cont);
+  color: var(--md-primary);
+}
+.send-btn:hover { opacity: .88; }
+.send-btn:active { transform: scale(.94); }
+.send-btn:disabled { opacity: .35; cursor: default; transform: none; }
+
+/* ================================================================
+   MEMORY DRAWER
+   ================================================================ */
+
+.drawer-backdrop {
+  display: none;
+}
+
+.drawer {
+  position: fixed;
+  top: 0; right: -380px;
+  width: 360px;
+  height: 100dvh;
+  background: var(--md-surface);
+  border-left: 1px solid var(--md-outline-var);
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  transition: right .3s cubic-bezier(.4,0,.2,1);
+  box-shadow: none;
+}
+.drawer.open {
+  right: 0;
+  box-shadow: -4px 0 20px rgba(0,0,0,.08);
+}
+[data-theme="dark"] .drawer.open { box-shadow: -4px 0 24px rgba(0,0,0,.35); }
+
+.drawer-header {
+  height: 60px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--md-outline-var);
+  flex-shrink: 0;
+}
+.drawer-header h3 {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.drawer-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--md-outline-var);
+  flex-shrink: 0;
+}
+.drawer-tab {
+  flex: 1;
+  padding: 12px 0;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--md-text-sec);
+  border: none;
+  background: none;
+  cursor: pointer;
+  position: relative;
+  font-family: inherit;
+  transition: color .15s;
+}
+.drawer-tab:hover { color: var(--md-text); }
+.drawer-tab.active {
+  color: var(--md-primary);
+}
+.drawer-tab.active::after {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 20%; right: 20%;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--md-primary);
+}
+
+.drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
+}
+
+.drawer-empty {
+  text-align: center;
+  padding: 40px 20px;
+  color: var(--md-text-hint);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.drawer-empty .icon {
+  width: 36px;
+  height: 36px;
+  display: block;
+  margin: 0 auto 10px;
+  opacity: .4;
+}
+
+/* memory / task cards */
+.mem-card {
+  background: var(--md-surface-cont);
+  border: 1px solid var(--md-outline-var);
+  border-radius: var(--md-radius-sm);
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  transition: border-color .15s;
+  animation: cardIn .2s ease-out;
+}
+@keyframes cardIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.mem-card:hover { border-color: var(--md-outline); }
+.mem-card-body {
+  flex: 1;
+  min-width: 0;
+}
+.mem-card-text {
+  font-size: 13px;
+  line-height: 1.5;
+  word-break: break-word;
+}
+.mem-card-meta {
+  font-size: 11px;
+  color: var(--md-text-hint);
+  margin-top: 4px;
+  font-family: 'JetBrains Mono', monospace;
+}
+.mem-card-actions {
+  display: flex;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.mem-card-actions button {
+  width: 28px; height: 28px;
+  border: none;
+  border-radius: var(--md-radius-full);
+  background: transparent;
+  color: var(--md-text-hint);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background .15s, color .15s;
+}
+.mem-card-actions button:hover {
+  background: var(--md-error-cont);
+  color: var(--md-error);
+}
+
+/* task-specific */
+.mem-card.done { opacity: .5; }
+.mem-card .check-btn:hover {
+  background: var(--md-success-cont) !important;
+  color: var(--md-success) !important;
+}
+
+/* ── Toast ───────────────────────────── */
+
+.toast {
+  position: fixed;
+  bottom: 80px;
+  left: 50%;
+  transform: translateX(-50%) translateY(20px);
+  background: var(--md-text);
+  color: var(--md-bg);
+  padding: 10px 20px;
+  border-radius: var(--md-radius-full);
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: var(--md-shadow-lg);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .2s, transform .2s;
+  z-index: 200;
+}
+.toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* ── Responsive ──────────────────────── */
+
+@media (max-width: 800px) {
+  .app.drawer-open { margin-right: 0; }
+  .drawer { width: 100%; right: -100%; }
+  .drawer-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.3);
+    z-index: 99;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .25s;
+  }
+  .drawer-backdrop.show {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+</style>
+</head>
+<body>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- DRAWER BACKDROP (mobile) -->
+<div class="drawer-backdrop" id="drawerBackdrop" onclick="toggleDrawer()"></div>
+
+<!-- MAIN APP -->
+<div class="app" id="app">
+
+  <!-- TOP BAR -->
+  <div class="topbar">
+    <div class="topbar-logo">C</div>
+    <span class="topbar-title">Concierge</span>
+    <div class="topbar-status">
+      <div class="dot" id="statusDot"></div>
+      <span id="statusText">Connecting...</span>
+    </div>
+    <button class="icon-btn" id="themeBtn" onclick="toggleTheme()" title="Toggle theme">
+      <span id="themeIcon"><i data-icon="dark_mode"></i></span>
+    </button>
+    <button class="icon-btn" id="memoryBtn" onclick="toggleDrawer()" title="Memory">
+      <i data-icon="neurology"></i>
+      <span class="badge" id="memBadge" style="display:none">0</span>
+    </button>
+  </div>
+
+  <!-- CHAT -->
+  <div id="chat">
+    <div class="welcome" id="welcome">
+      <div class="welcome-icon">
+        <i data-icon="assistant"></i>
+      </div>
+      <h2>What can I help with?</h2>
+      <p>Tasks, notes, and planning — fully local on your device. Nothing leaves this machine.</p>
+      <div class="chips">
+        <button class="chip" onclick="suggest('Add task buy groceries')">
+          <i data-icon="add_task"></i> Add a task
+        </button>
+        <button class="chip" onclick="suggest('Save note meeting at 3pm with design team')">
+          <i data-icon="note_add"></i> Save a note
+        </button>
+        <button class="chip" onclick="suggest('Plan my morning routine')">
+          <i data-icon="event_note"></i> Plan something
+        </button>
+        <button class="chip" onclick="suggest('Show tasks')">
+          <i data-icon="checklist"></i> Show tasks
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- INPUT BAR -->
+  <div class="inputbar">
+    <div class="inputbar-field">
+      <input type="text" id="input" placeholder="Type a message..." autocomplete="off" maxlength="2000">
+    </div>
+    <button class="send-btn" id="sendBtn" onclick="send()" title="Send">
+      <i data-icon="arrow_upward"></i>
+    </button>
+  </div>
+</div>
+
+<!-- MEMORY DRAWER -->
+<div class="drawer" id="drawer">
+  <div class="drawer-header">
+    <i data-icon="neurology" style="color:var(--md-primary)"></i>
+    <h3>Memory</h3>
+    <button class="icon-btn" onclick="refreshDrawer()" title="Refresh">
+      <i data-icon="refresh"></i>
+    </button>
+    <button class="icon-btn" onclick="toggleDrawer()" title="Close">
+      <i data-icon="close"></i>
+    </button>
+  </div>
+  <div class="drawer-tabs">
+    <button class="drawer-tab active" id="tabNotes" onclick="switchTab('notes')">Notes</button>
+    <button class="drawer-tab" id="tabTasks" onclick="switchTab('tasks')">Tasks</button>
+  </div>
+  <div class="drawer-body" id="drawerBody">
+    <!-- filled by JS -->
+  </div>
+</div>
+
+<script>
+/* ================================================================
+   ICON SYSTEM
+   Self-contained inline SVGs — zero external font dependency, so
+   the UI never degrades to raw ligature text if a CDN is blocked
+   or slow (kept consistent with the "stays local" design promise).
+   Markup uses <i data-icon="name"></i> placeholders, hydrated below.
+   ================================================================ */
+
+const ICONS = {
+  'dark_mode':     '<path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"/>',
+  'light_mode':    '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  'neurology':     '<path d="M9 4a3 3 0 0 0-3 3v1a3 3 0 0 0-2 2.8V13a3 3 0 0 0 2 2.8V17a3 3 0 0 0 3 3h1M15 4a3 3 0 0 1 3 3v1a3 3 0 0 1 2 2.8V13a3 3 0 0 1-2 2.8V17a3 3 0 0 1-3 3h-1M9 4a3 3 0 0 1 3-1.5M15 4a3 3 0 0 0-3-1.5M9 20a3 3 0 0 0 3 1.5M15 20a3 3 0 0 1-3 1.5M9 9h.01M15 9h.01M9 15h.01M15 15h.01M12 4v16"/>',
+  'assistant':     '<rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4M9 4h6"/><circle cx="9" cy="13.5" r="1"/><circle cx="15" cy="13.5" r="1"/><path d="M9 17h6"/>',
+  'add_task':      '<rect x="3" y="4" width="14" height="16" rx="2"/><path d="M7 9h6M7 13h4M16 16l2 2 4-4"/>',
+  'note_add':      '<path d="M14 3v5a1 1 0 0 0 1 1h5"/><path d="M6 3h8l6 6v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M9 14h6M12 11v6"/>',
+  'event_note':    '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7 14h4M7 17h7"/>',
+  'checklist':     '<path d="M3 6h2M3 12h2M3 18h2M9 6h12M9 12h12M9 18h12"/>',
+  'arrow_upward':  '<path d="M12 19V5M5 12l7-7 7 7"/>',
+  'person':        '<circle cx="12" cy="8" r="4"/><path d="M5 21v-1a7 7 0 0 1 14 0v1"/>',
+  'refresh':       '<path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5"/>',
+  'close':         '<path d="M18 6 6 18M6 6l12 12"/>',
+  'link':          '<path d="M9 17H7a5 5 0 0 1 0-10h2M15 7h2a5 5 0 0 1 0 10h-2M8 12h8"/>',
+  'note_stack':    '<path d="M4 6h13l3 3v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"/><path d="M17 6V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2"/>',
+  'task_alt':      '<circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.2 2.2 4.8-4.8"/>',
+  'check':         '<path d="M5 12.5 9.5 17 19 7"/>',
+};
+
+function iconSVG(name, extraClass = '') {
+  const paths = ICONS[name] || '';
+  return `<svg class="icon ${extraClass}" viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
+}
+
+/** Replace every <i data-icon="name"> placeholder in the DOM with its SVG. */
+function hydrateIcons(root = document) {
+  root.querySelectorAll('i[data-icon]').forEach((el) => {
+    const name = el.getAttribute('data-icon');
+    const size = el.getAttribute('data-size'); // 'sm' | 'lg' | null
+    const extraClass = size ? `icon-${size}` : '';
+    el.outerHTML = iconSVG(name, extraClass);
+  });
+}
+
+/* ================================================================
+   STATE
+   ================================================================ */
+
+let drawerOpen = false;
+let currentTab = 'notes';
+
+const $ = (sel) => document.querySelector(sel);
+const $$ = (sel) => document.querySelectorAll(sel);
+
+/* ================================================================
+   THEME TOGGLE
+   ================================================================ */
+
+function loadTheme() {
+  const saved = localStorage.getItem('concierge-theme');
+  const prefer = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  const theme = saved || prefer;
+  applyTheme(theme);
+}
+
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  const iconName = theme === 'dark' ? 'light_mode' : 'dark_mode';
+  $('#themeIcon').innerHTML = iconSVG(iconName);
+}
+
+function toggleTheme() {
+  const current = document.documentElement.getAttribute('data-theme');
+  const next = current === 'dark' ? 'light' : 'dark';
+  localStorage.setItem('concierge-theme', next);
+  applyTheme(next);
+}
+
+loadTheme();
+
+/* ================================================================
+   HEALTH CHECK
+   ================================================================ */
+
+async function checkHealth() {
+  try {
+    const r = await fetch('/api/health');
+    const d = await r.json();
+    if (d.status === 'ok') {
+      $('#statusDot').className = 'dot ok';
+      $('#statusText').textContent = d.model;
+    } else {
+      $('#statusDot').className = 'dot err';
+      $('#statusText').textContent = 'LLM unavailable';
+    }
+  } catch {
+    $('#statusDot').className = 'dot err';
+    $('#statusText').textContent = 'Offline';
+  }
+}
+checkHealth();
+
+/* ================================================================
+   CHAT
+   ================================================================ */
+
+function escapeHtml(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+function addMessage(role, text, intent, sources) {
+  const w = $('#welcome');
+  if (w) w.remove();
+
+  const row = document.createElement('div');
+  row.className = `msg-row ${role === 'user' ? 'user' : 'bot'}`;
+
+  const avatar = document.createElement('div');
+  avatar.className = 'msg-avatar';
+  avatar.innerHTML = role === 'user'
+    ? '<i data-icon="person" data-size="sm"></i>'
+    : '<i data-icon="assistant" data-size="sm"></i>';
+
+  const bubble = document.createElement('div');
+  bubble.className = 'msg-bubble';
+
+  let html = '';
+  if (intent && !['general', 'chat'].includes(intent)) {
+    html += `<div class="msg-intent${intent === 'error' ? ' error' : ''}">${intent.replace(/_/g, ' ')}</div>`;
+  }
+  html += escapeHtml(text);
+  if (sources && sources.length) {
+    html += `<div class="msg-sources"><i data-icon="link"></i> ${sources.length} note(s) referenced</div>`;
+  }
+  bubble.innerHTML = html;
+
+  row.appendChild(avatar);
+  row.appendChild(bubble);
+  $('#chat').appendChild(row);
+  hydrateIcons(row);
+  $('#chat').scrollTop = $('#chat').scrollHeight;
+}
+
+function showTyping() {
+  const row = document.createElement('div');
+  row.className = 'typing-row';
+  row.id = 'typing';
+  row.innerHTML = `
+    <div class="msg-avatar" style="background:var(--md-primary-cont);color:var(--md-primary)">
+      <i data-icon="assistant" data-size="sm"></i>
+    </div>
+    <div class="typing-dots"><span></span><span></span><span></span></div>`;
+  $('#chat').appendChild(row);
+  hydrateIcons(row);
+  $('#chat').scrollTop = $('#chat').scrollHeight;
+}
+
+function hideTyping() {
+  const el = $('#typing');
+  if (el) el.remove();
+}
+
+async function send() {
+  const text = $('#input').value.trim();
+  if (!text) return;
+
+  addMessage('user', text);
+  $('#input').value = '';
+  $('#sendBtn').disabled = true;
+  showTyping();
+
+  try {
+    const r = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: text }),
+    });
+    hideTyping();
+    if (r.status === 429) {
+      addMessage('bot', 'Too many requests — wait a moment and try again.');
+    } else {
+      const d = await r.json();
+      addMessage('bot', d.reply, d.intent, d.sources);
+      // Task/notes agents may have mutated stored data via MCP tools —
+      // refresh the drawer so it reflects any change without the user
+      // needing to manually reopen it. Harmless no-op if nothing changed.
+      if (['task', 'notes'].includes(d.intent)) {
+        refreshDrawer();
+      }
+    }
+  } catch {
+    hideTyping();
+    addMessage('bot', 'Connection error. Is the server running?');
+  } finally {
+    $('#sendBtn').disabled = false;
+    $('#input').focus();
+  }
+}
+
+function suggest(text) {
+  $('#input').value = text;
+  send();
+}
+
+$('#input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+});
+
+/* ================================================================
+   MEMORY DRAWER
+   ================================================================ */
+
+function toggleDrawer() {
+  drawerOpen = !drawerOpen;
+  $('#drawer').classList.toggle('open', drawerOpen);
+  $('#app').classList.toggle('drawer-open', drawerOpen);
+  $('#memoryBtn').classList.toggle('active', drawerOpen);
+  $('#drawerBackdrop').classList.toggle('show', drawerOpen);
+  if (drawerOpen) refreshDrawer();
+}
+
+function switchTab(tab) {
+  currentTab = tab;
+  $('#tabNotes').classList.toggle('active', tab === 'notes');
+  $('#tabTasks').classList.toggle('active', tab === 'tasks');
+  refreshDrawer();
+}
+
+async function refreshDrawer() {
+  const body = $('#drawerBody');
+  body.innerHTML = '<div class="drawer-empty">Loading...</div>';
+
+  if (currentTab === 'notes') {
+    await renderNotes(body);
+  } else {
+    await renderTasks(body);
+  }
+  updateBadge();
+}
+
+async function renderNotes(container) {
+  try {
+    const r = await fetch('/api/notes');
+    const notes = await r.json();
+    if (!notes.length) {
+      container.innerHTML = `<div class="drawer-empty">
+        <i data-icon="note_stack"></i>
+        No notes yet.<br>Say "save note ..." to add one.
+      </div>`;
+      hydrateIcons(container);
+      return;
+    }
+    container.innerHTML = '';
+    notes.forEach((n) => {
+      const card = document.createElement('div');
+      card.className = 'mem-card';
+      card.innerHTML = `
+        <div class="mem-card-body">
+          <div class="mem-card-text">${escapeHtml(n.text)}</div>
+          <div class="mem-card-meta">${n.id.slice(0, 8)}</div>
+        </div>
+        <div class="mem-card-actions">
+          <button onclick="deleteNote('${n.id}')" title="Delete">
+            <i data-icon="close" data-size="sm"></i>
+          </button>
+        </div>`;
+      container.appendChild(card);
+    });
+    hydrateIcons(container);
+  } catch {
+    container.innerHTML = '<div class="drawer-empty">Failed to load notes.</div>';
+  }
+}
+
+async function renderTasks(container) {
+  try {
+    const r = await fetch('/api/tasks');
+    const tasks = await r.json();
+    if (!tasks.length) {
+      container.innerHTML = `<div class="drawer-empty">
+        <i data-icon="task_alt"></i>
+        No open tasks.<br>Say "add task ..." to create one.
+      </div>`;
+      hydrateIcons(container);
+      return;
+    }
+    container.innerHTML = '';
+    tasks.forEach((t) => {
+      const card = document.createElement('div');
+      card.className = 'mem-card' + (t.done ? ' done' : '');
+      card.innerHTML = `
+        <div class="mem-card-body">
+          <div class="mem-card-text">${escapeHtml(t.title)}</div>
+          <div class="mem-card-meta">${t.id} · ${t.priority}</div>
+        </div>
+        <div class="mem-card-actions">
+          ${!t.done ? `<button class="check-btn" onclick="completeTask('${t.id}')" title="Complete">
+            <i data-icon="check" data-size="sm"></i>
+          </button>` : ''}
+          <button onclick="deleteTask('${t.id}')" title="Delete">
+            <i data-icon="close" data-size="sm"></i>
+          </button>
+        </div>`;
+      container.appendChild(card);
+    });
+    hydrateIcons(container);
+  } catch {
+    container.innerHTML = '<div class="drawer-empty">Failed to load tasks.</div>';
+  }
+}
+
+async function deleteNote(id) {
+  await fetch(`/api/notes/${id}`, { method: 'DELETE' });
+  toast('Note deleted');
+  refreshDrawer();
+}
+
+async function deleteTask(id) {
+  await fetch(`/api/tasks/${id}`, { method: 'DELETE' });
+  toast('Task removed');
+  refreshDrawer();
+}
+
+async function completeTask(id) {
+  await fetch(`/api/tasks/${id}/complete`, { method: 'POST' });
+  toast('Task completed');
+  refreshDrawer();
+}
+
+async function updateBadge() {
+  try {
+    const [notesR, tasksR] = await Promise.all([
+      fetch('/api/notes'), fetch('/api/tasks'),
+    ]);
+    const notes = await notesR.json();
+    const tasks = await tasksR.json();
+    const total = notes.length + tasks.length;
+    const badge = $('#memBadge');
+    if (total > 0) {
+      badge.textContent = total;
+      badge.style.display = '';
+    } else {
+      badge.style.display = 'none';
+    }
+  } catch { /* ignore */ }
+}
+updateBadge();
+
+/* ================================================================
+   TOAST
+   ================================================================ */
+
+let toastTimer = null;
+function toast(msg) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+/* ================================================================
+   INIT — hydrate the icon placeholders baked into the initial HTML
+   (top bar, welcome screen, drawer header) on first paint.
+   ================================================================ */
+
+hydrateIcons(document);
+
+</script>
+</body>
+</html>
